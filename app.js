@@ -210,12 +210,13 @@ function updateCameraClock() {
 
 async function openDirectCameraWindow() {
     const namaInputElem = document.getElementById('nama');
-    if (!namaInputElem || namaInputElem.value.trim() === '') {
-        showPopupModal(false, "Lengkapi Data", "Silakan isi 'Nama Lengkap' terlebih dahulu sebelum mengambil foto presensi.");
+    const namaClean = namaInputElem ? namaInputElem.value.replace(/[0-9]/g, '').trim() : '';
+    if (!namaClean || namaClean.length < 3) {
+        showPopupModal(false, "Lengkapi Data", "Silakan isi 'Nama Lengkap' dengan huruf yang benar sebelum mengambil foto presensi.");
         return;
     }
 
-    document.getElementById('watermarkNama').innerText = "👤 " + namaInputElem.value.trim().toUpperCase();
+    document.getElementById('watermarkNama').innerText = "👤 " + namaClean.toUpperCase();
     document.getElementById('cameraModal').classList.remove('hidden');
     
     startCameraStream();
@@ -293,7 +294,7 @@ function snapCamera() {
     const dateStr = now.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
     const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     
-    const namaMahasiswa = document.getElementById('nama').value.trim().toUpperCase();
+    const namaMahasiswa = document.getElementById('nama').value.replace(/[0-9]/g, '').trim().toUpperCase();
     const line1 = "👤 " + namaMahasiswa;
     const line2 = "📌 PRESENSI: " + dateStr + " " + timeStr + " WIB";
     
@@ -453,11 +454,21 @@ function renderFormFields(fields) {
                 </div>`;
         } else {
             const isNamaField = f.name === 'nama';
+            const isNpmField = f.name === 'npm';
             const uppercaseClass = isNamaField ? 'uppercase' : '';
-            const onInputAttr = isNamaField ? 'oninput="this.value = this.value.toUpperCase()"' : '';
+            let onInputAttr = '';
+            let inputModeAttr = '';
+
+            if (isNamaField) {
+                // Otomatis hapus angka jika mahasiswa salah paste NIM ke kolom Nama
+                onInputAttr = 'oninput="this.value = this.value.replace(/[0-9]/g, \'\').toUpperCase()"';
+            } else if (isNpmField) {
+                onInputAttr = 'oninput="this.value = this.value.replace(/[^0-9]/g, \'\')"';
+                inputModeAttr = 'inputmode="numeric"';
+            }
 
             fieldHtml = `
-                <input type="text" id="${safeName}" name="${safeName}" ${reqAttr} ${onInputAttr} placeholder="${safeLabel}"
+                <input type="text" id="${safeName}" name="${safeName}" ${reqAttr} ${onInputAttr} ${inputModeAttr} placeholder="${safeLabel}"
                     class="w-full px-4 py-3.5 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600 text-xs sm:text-sm bg-slate-50/70 hover:bg-slate-50 transition-all font-medium text-slate-800 placeholder:text-slate-400 ${uppercaseClass}" />`;
         }
 
@@ -608,7 +619,7 @@ async function handleFormSubmit(e) {
 
     if (isAbsenSubmitting) return; 
     
-    const emailInputVal = document.getElementById('emailInput') ? document.getElementById('emailInput').value.trim() : '';
+    const emailInputVal = document.getElementById('emailInput') ? document.getElementById('emailInput').value.trim().toLowerCase() : '';
     const npmVal = document.getElementById('npm') ? document.getElementById('npm').value.trim() : '';
     const namaVal = document.getElementById('nama') ? document.getElementById('nama').value.trim().toUpperCase() : '';
 
@@ -620,8 +631,12 @@ async function handleFormSubmit(e) {
         showPopupModal(false, "NPM Tidak Valid", "NPM harus terdiri dari 8 hingga 15 digit angka.");
         return;
     }
-    if (!namaVal) {
-        showPopupModal(false, "Nama Lengkap Wajib Isi", "Silakan ketikkan nama lengkap Anda.");
+    if (!namaVal || namaVal.length < 3) {
+        showPopupModal(false, "Nama Lengkap Wajib Isi", "Silakan ketikkan nama lengkap Anda (minimal 3 huruf).");
+        return;
+    }
+    if (namaVal === npmVal || /\d/.test(namaVal)) {
+        showPopupModal(false, "Nama Tidak Valid", "Kolom Nama Lengkap wajib menggunakan huruf dan tidak boleh diisi NIM/angka.");
         return;
     }
     if (!compressedBase64) {
@@ -645,6 +660,7 @@ async function handleFormSubmit(e) {
         apiKey: API_KEY,
         userEmail: emailInputVal,
         email: emailInputVal,
+        emailInput: emailInputVal,
         npm: npmVal,
         nama: namaVal,
         lat: latVal,
